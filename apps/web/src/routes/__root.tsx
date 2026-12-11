@@ -67,6 +67,8 @@ import { readProject } from "../state/entities";
 import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
 import { isChunkLoadError } from "../lib/chunkReloadGuard";
 import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
+import { GlasshouseReturnButton, GlasshouseShell } from "../glasshouse/GlasshouseShell";
+import { useGlasshouseEnabled } from "../glasshouse/store";
 
 // Confirming a hosted pairing link strips its token from the URL, which reloads the routes; the
 // page must stay on its result instead of falling through to the hosted app.
@@ -169,6 +171,7 @@ function RootRouteView() {
 
 function RootRouteBranch() {
   const pathname = useLocation({ select: (location) => location.pathname });
+  const glasshouseEnabled = useGlasshouseEnabled();
   const { authGateState } = Route.useRouteContext();
   const primaryEnvironmentAuthenticated = authGateState.status === "authenticated";
   // A sync IPC read; the setting only changes across a relaunch.
@@ -222,11 +225,20 @@ function RootRouteBranch() {
   );
   const appShell = (
     <CommandPalette>
-      {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
-      <AppSidebarLayout showSidebar={!isWelcome}>
-        <Outlet />
-        <ThreadPopoutHost />
-      </AppSidebarLayout>
+      {glasshouseEnabled ? (
+        <GlasshouseShell showSidebar={!isWelcome} overlay={<ThreadPopoutHost />}>
+          <Outlet />
+        </GlasshouseShell>
+      ) : (
+        <>
+          {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
+          <AppSidebarLayout showSidebar={!isWelcome}>
+            <Outlet />
+            <ThreadPopoutHost />
+          </AppSidebarLayout>
+          {!isWelcome ? <GlasshouseReturnButton /> : null}
+        </>
+      )}
     </CommandPalette>
   );
 
@@ -250,7 +262,9 @@ function RootRouteBranch() {
         >
           {appHosts}
           {primaryEnvironmentAuthenticated ? (
-            <EventRouter skipInitialBootstrapNavigation={returningFromWelcome} />
+            <EventRouter
+              skipInitialBootstrapNavigation={returningFromWelcome || glasshouseEnabled}
+            />
           ) : null}
           {appShell}
         </FirstRunGate>

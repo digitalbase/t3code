@@ -279,7 +279,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
     delete: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:delete",
-      execute: deleteThread,
+      execute: withShellReceipt(deleteThread),
       scheduler,
       concurrency,
     }),
@@ -297,13 +297,13 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
     archive: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:archive",
-      execute: archiveThread,
+      execute: withShellReceipt(archiveThread),
       scheduler,
       concurrency,
     }),
     unarchive: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:unarchive",
-      execute: unarchiveThread,
+      execute: withShellReceipt(unarchiveThread),
       scheduler,
       concurrency,
     }),
@@ -661,6 +661,20 @@ export function createThreadEnvironmentAtoms<R, E>(
     snapshotAtom: optimistic.snapshotAtom,
     pendingThreadIdsAtom: optimistic.pendingThreadIdsAtom,
     pendingSyncAtom: triage.pendingSyncAtom,
+    archive: optimistic.wrap(commands.archive, (thread, _input, now) => ({
+      ...thread,
+      archivedAt: thread.archivedAt ?? now,
+      pinnedAt: null,
+      pinOrderKey: null,
+    })),
+    unarchive: optimistic.wrap(commands.unarchive, (thread) => ({
+      ...thread,
+      archivedAt: null,
+    })),
+    delete: optimistic.wrap(commands.delete, (thread, _input, now) => ({
+      ...thread,
+      deletedAt: thread.deletedAt ?? now,
+    })),
     // Queued inside the optimistic update, so it stays shown until the queued entry replaces it.
     settle: optimistic.wrap(
       triage.queueWhenOffline(commands.settle, () => ({ type: "settle" as const })),
